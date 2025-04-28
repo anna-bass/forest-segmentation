@@ -1,0 +1,21 @@
+model:
+  encoder_name: resnet34
+  encoder_weights: imagenet
+  in_channels: 3
+  classes: 1
+
+training:
+  batch_size: 8
+  num_epochs: 30
+  learning_rate: 0.001
+  scheduler_factor: 0.5
+  scheduler_patience: 3
+
+inference:
+  threshold: 0.5
+  output_dir: predictions
+
+data:
+  images_dir: images
+  masks_dir: masks
+  val_split: 0.2
