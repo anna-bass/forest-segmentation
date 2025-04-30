@@ -1,24 +1,20 @@
-import yaml
 import torch
 import argparse
 import numpy as np
 import numpy.ma as ma
 import matplotlib.pyplot as plt
 import segmentation_models_pytorch as smp
-from utils import preprocess_image
+from utils import load_config, preprocess_image
+from models import get_model
 from pathlib import Path
 
 # Usage examples:
 #
 #   single image:
-#      python inference.py --image path/to/image.jpg
+#      python inference.py --model model_name --image path/to/image.jpg --output_dir path/to/predictions/dir
 #
 #   entire directory:
-#      python inference.py --dir path/to/folder/
-
-def load_config(path="config.yaml"):
-    with open(path, "r") as f:
-        return yaml.safe_load(f)
+#      python inference.py --model model_name --dir path/to/folder/ --output_dir path/to/predictions/dir
 
 def run_inference(image_path, model, device, output_dir, threshold=0.5):    
     # Forward pass
@@ -55,6 +51,8 @@ def run_inference(image_path, model, device, output_dir, threshold=0.5):
 
 def parse_args():
     p = argparse.ArgumentParser()
+    p.add_argument("--model", required=True, choices=["unet", "sam"], help="Model to train: 'unet' (baseline) or 'sam' (foundation)")
+    p.add_argument("--output_dir", help="Directory to save predictions to")
     g = p.add_mutually_exclusive_group(required=True) # Prohibits specifying both image and dir at the same time
     g.add_argument("--image", help="Single .tif to predict")
     g.add_argument("--dir", help="Folder with .tif images (batch mode)")
@@ -62,29 +60,28 @@ def parse_args():
 
 def main():
     args = parse_args()
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-
-    # Load config params
     config = load_config()
-    encoder_name = config["model"]["encoder_name"]
-    in_channels = config["model"]["in_channels"]
-    classes = config["model"]["classes"]
-    threshold = config["inference"]["threshold"]
-    output_dir = Path(config["inference"]["output_dir"])
 
-    # Load model
-    model = smp.Unet(
-        encoder_name=encoder_name,
-        encoder_weights=None,
-        in_channels=in_channels,
-        classes=classes,
-    ).to(device)
-    model.load_state_dict(torch.load("best_unet_model.pth", map_location=device))
+    # Set up the model
+    model_name = args.model
+    model = get_model(model_name, mode="inference")
+
+    # Send to GPU
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model = model.to(device)
+
+    # Load the model
+    model.load_state_dict(torch.load(f"best_{model_name}_model.pth", map_location=device))
     model.eval()
+
+    # ---- Inference ----
+    
+    threshold = config["inference"]["threshold"]
+    output_dir = Path(args.output_dir) if args.output_dir else "predictions"
 
     if args.image: # Single-file mode
         run_inference(Path(args.image), model, device, output_dir=output_dir, threshold=threshold)
-
+    
     else: # Directory mode
         tif_paths = sorted(Path(args.dir).glob("*.tif"))
         for p in tif_paths:

@@ -21,7 +21,7 @@ class ForestryDataset(Dataset):
         base_name = Path(mask_filename).stem
         image_path = self.images_dir / f"{base_name}.tif"
 
-        # Load tiff
+        # Load image
         img = tiff.imread(image_path)
 
         # Convert to float and normalize to [0,1]

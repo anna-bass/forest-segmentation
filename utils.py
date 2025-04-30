@@ -1,6 +1,20 @@
+import yaml
 import torch
 import numpy as np
 import tifffile as tiff
+
+def load_config(path="config.yaml"):
+    """
+    Loads configuration settings from a YAML file.
+
+    Args:
+        path (str): Path to the YAML configuration file. Defaults to "config.yaml".
+
+    Returns:
+        dict: Parsed configuration as a dictionary.
+    """
+    with open(path, "r") as f:
+        return yaml.safe_load(f)
 
 def compute_iou_dice(preds, targets, threshold=0.5, eps=1e-6):
     """

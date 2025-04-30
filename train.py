@@ -1,33 +1,31 @@
 import os
-import yaml
 import torch
+import argparse
 import albumentations as A
 import segmentation_models_pytorch as smp
 from sklearn.model_selection import train_test_split
 from torch.utils.data import DataLoader
 from dataset import ForestryDataset
-from utils import compute_iou_dice
+from models import get_model
+from utils import load_config, compute_iou_dice
 
-def load_config(path="config.yaml"):
-    with open(path, "r") as f:
-        return yaml.safe_load(f)
+def parse_args():
+    p = argparse.ArgumentParser()
+    p.add_argument("--model", required=True, choices=["unet", "sam"], help="Model to train: 'unet' (baseline) or 'sam' (foundation)")
+    return p.parse_args()
 
 def main():
 
-    # Load config params
+    args = parse_args()    
     config = load_config()
-    encoder_name = config["model"]["encoder_name"]
-    encoder_weights = config["model"]["encoder_weights"]
-    in_channels = config["model"]["in_channels"]
-    classes = config["model"]["classes"]
-    images_dir = config["data"]["images_dir"]
-    masks_dir = config["data"]["masks_dir"]
-    val_split = config["data"]["val_split"]
-    batch_size = config["training"]["batch_size"]
-    num_epochs = config["training"]["num_epochs"]
-    learning_rate = config["training"]["learning_rate"]
-    scheduler_factor = config["training"]["scheduler_factor"]
-    scheduler_patience = config["training"]["scheduler_patience"]
+
+    # ---- Load and set up the data ----
+
+    data_conf = config["data"]
+    images_dir = data_conf["images_dir"]
+    masks_dir = data_conf["masks_dir"]
+    val_split = data_conf["val_split"]
+    batch_size = data_conf["batch_size"]
     
     # Split masks into train/val
     all_masks = [f for f in os.listdir(masks_dir) if f.endswith('.png')]
@@ -48,14 +46,19 @@ def main():
     val_dataset = ForestryDataset(images_dir, masks_dir, val_masks, transform=None) # Usually no augmentation for val
     train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True, num_workers=4, pin_memory=True) # pin_memory=True speeds up data transfer to GPU
     val_loader = DataLoader(val_dataset, batch_size=batch_size, shuffle=False, num_workers=4, pin_memory=True)
+
+    # ---- Set up the model ----
     
     # Model
-    model = smp.Unet(
-        encoder_name=encoder_name,
-        encoder_weights=encoder_weights, # Use a pretrained encoder's weights for transfer learning
-        in_channels=in_channels,
-        classes=classes,
-    )
+    model_name = args.model
+    model = get_model(model_name, mode="training")
+
+    # Training config
+    training_conf = config["training"]
+    num_epochs = training_conf["num_epochs"]
+    learning_rate = training_conf["learning_rate"]
+    scheduler_factor = training_conf["scheduler_factor"]
+    scheduler_patience = training_conf["scheduler_patience"]
     
     # Loss, optimizer and learning rate scheduler
     loss_fn = smp.losses.DiceLoss('binary')
@@ -67,7 +70,6 @@ def main():
     model = model.to(device)
     
     # Start training
-    num_epochs = 30
     best_val_iou = 0
     best_val_dice = 0
     for epoch in range(num_epochs):
@@ -80,11 +82,13 @@ def main():
         for images, masks in train_loader:
             images = images.to(device)
             masks = masks.to(device)
-            optimizer.zero_grad()
-            outputs = model(images)
-            loss = loss_fn(outputs, masks)
-            loss.backward()
-            optimizer.step()
+            
+            optimizer.zero_grad() # 1) clear old gradients
+            outputs = model(images) # 2) forward
+            loss = loss_fn(outputs, masks) # 3) compute loss
+            loss.backward() # 4) backward pass
+            optimizer.step() # 5) update weights
+            
             train_loss += loss.item()
     
         avg_train_loss = train_loss / len(train_loader)
@@ -100,6 +104,7 @@ def main():
             for images, masks in val_loader:
                 images = images.to(device)
                 masks = masks.to(device)
+                
                 outputs = model(images)
                 loss = loss_fn(outputs, masks)
                 val_loss += loss.item()
@@ -122,7 +127,7 @@ def main():
         if avg_val_iou > best_val_iou:
             best_val_iou = avg_val_iou
             best_val_dice = avg_val_dice
-            torch.save(model.state_dict(), 'best_model.pth')
+            torch.save(model.state_dict(), f"best_{model_name}_model.pth")
             print(f"✅ Saved best model (IoU: {best_val_iou:.4f}, Dice: {best_val_dice:.4f})")
     
         scheduler.step(avg_val_iou) # Dynamically adjusts learning rate based on performance
