@@ -1,11 +1,16 @@
 import torch
-import torch.nn as nn
 import segmentation_models_pytorch as smp
 from segment_anything import sam_model_registry
+from typing import Union, Literal
 from utils import load_config
+from torch import nn, Tensor
 
 class SAMWithCustomDecoder(nn.Module):
-    def __init__(self, sam_checkpoint="sam_vit_b_01ec64.pth", model_type="vit_b"):
+    def __init__(
+        self,
+        sam_checkpoint: str = "sam_vit_b_01ec64.pth",
+        model_type: str = "vit_b"
+    ) -> None:
         super(SAMWithCustomDecoder, self).__init__()
         
         sam = sam_model_registry[model_type](checkpoint=sam_checkpoint)
@@ -37,7 +42,7 @@ class SAMWithCustomDecoder(nn.Module):
             nn.Conv2d(32, 1, 1), # Final 1-channel output
         )
 
-    def forward(self, x):
+    def forward(self, x: Tensor) -> Tensor:
         with torch.no_grad():
             image_embedding = self.encoder(x)  # [B, 256, 64, 64]
 
@@ -46,7 +51,10 @@ class SAMWithCustomDecoder(nn.Module):
         logits = self.decoder(image_embedding)
         return logits
 
-def get_model(model_name, mode=["training", "inference"]):
+def get_model(
+    model_name: str,
+    mode: Union[str, Literal["training", "inference"]] = "training"
+) -> nn.Module:
     conf = load_config()["model"][model_name]
     
     if model_name == "unet":

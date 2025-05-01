@@ -2,20 +2,28 @@ import cv2
 import torch
 import numpy as np
 import tifffile as tiff
+from typing import Callable, Optional, Sequence, Tuple, Union
 from torch.utils.data import Dataset
+from torch import Tensor
 from pathlib import Path
 
 class ForestryDataset(Dataset):
-    def __init__(self, images_dir, masks_dir, mask_filenames, transform=None):
+    def __init__(
+        self,
+        images_dir: Union[str, Path],
+        masks_dir: Union[str, Path],
+        mask_filenames: Sequence[str],
+        transform: Optional[Callable[[dict], dict]] = None
+    ) -> None:
         self.images_dir = Path(images_dir)
         self.masks_dir = Path(masks_dir)
         self.mask_filenames = mask_filenames
         self.transform = transform
 
-    def __len__(self):
+    def __len__(self) -> int:
         return len(self.mask_filenames)
 
-    def __getitem__(self, idx):
+    def __getitem__(self, idx: int) -> Tuple[Tensor, Tensor]:
         mask_filename = self.mask_filenames[idx]
         mask_path = self.masks_dir / mask_filename
         base_name = Path(mask_filename).stem

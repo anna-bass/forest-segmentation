@@ -2,8 +2,11 @@ import yaml
 import torch
 import numpy as np
 import tifffile as tiff
+from typing import Union, Tuple
+from pathlib import Path
+from torch import Tensor
 
-def load_config(path="config.yaml"):
+def load_config(path: Union[str, Path] = "config.yaml") -> dict:
     """
     Loads configuration settings from a YAML file.
 
@@ -16,7 +19,12 @@ def load_config(path="config.yaml"):
     with open(path, "r") as f:
         return yaml.safe_load(f)
 
-def compute_iou_dice(preds, targets, threshold=0.5, eps=1e-6):
+def compute_iou_dice(
+    preds: Tensor,
+    targets: Tensor,
+    threshold: float = 0.5,
+    eps: float = 1e-6
+) -> Tuple[Tensor, Tensor]:
     """
     Computes IoU and the dice coefficient.
     
@@ -45,7 +53,10 @@ def compute_iou_dice(preds, targets, threshold=0.5, eps=1e-6):
     
     return iou.mean(), dice.mean()
 
-def preprocess_image(image_path, device):
+def preprocess_image(
+    image_path: Union[str, Path],
+    device: Union[torch.device, str, None]
+) -> Tensor:
     """
     Loads and preprocesses an image for model inference.
 

@@ -1,10 +1,10 @@
 import torch
 import argparse
-import numpy as np
 import numpy.ma as ma
 import matplotlib.pyplot as plt
-import segmentation_models_pytorch as smp
 from utils import load_config, preprocess_image
+from typing import Optional, Union
+from torch import nn, Tensor
 from models import get_model
 from pathlib import Path
 
@@ -16,7 +16,13 @@ from pathlib import Path
 #   entire directory:
 #      python inference.py --model model_name --dir path/to/folder/ --output_dir path/to/predictions/dir
 
-def run_inference(image_path, model, device, output_dir, threshold=0.5):    
+def run_inference(
+    image_path: Union[str, Path],
+    model: nn.Module,
+    device: torch.device,
+    output_dir: Optional[Path],
+    threshold: float = 0.5
+) -> Tensor:   
     # Forward pass
     image = preprocess_image(str(image_path), device)
     with torch.no_grad():
@@ -49,7 +55,7 @@ def run_inference(image_path, model, device, output_dir, threshold=0.5):
     plt.close(fig)
     return pred_mask
 
-def parse_args():
+def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser()
     p.add_argument("--model", required=True, choices=["unet", "sam"], help="Model to train: 'unet' (baseline) or 'sam' (foundation)")
     p.add_argument("--output_dir", help="Directory to save predictions to")
@@ -58,7 +64,7 @@ def parse_args():
     g.add_argument("--dir", help="Folder with .tif images (batch mode)")
     return p.parse_args()
 
-def main():
+def main() -> None:
     args = parse_args()
     config = load_config()
 

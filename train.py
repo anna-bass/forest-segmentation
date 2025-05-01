@@ -4,17 +4,17 @@ import argparse
 import albumentations as A
 import segmentation_models_pytorch as smp
 from sklearn.model_selection import train_test_split
+from utils import load_config, compute_iou_dice
 from torch.utils.data import DataLoader
 from dataset import ForestryDataset
 from models import get_model
-from utils import load_config, compute_iou_dice
 
-def parse_args():
+def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser()
     p.add_argument("--model", required=True, choices=["unet", "sam"], help="Model to train: 'unet' (baseline) or 'sam' (foundation)")
     return p.parse_args()
 
-def main():
+def main() -> None:
 
     args = parse_args()    
     config = load_config()
@@ -128,7 +128,7 @@ def main():
             best_val_iou = avg_val_iou
             best_val_dice = avg_val_dice
             torch.save(model.state_dict(), f"best_{model_name}_model.pth")
-            print(f"✅ Saved best model (IoU: {best_val_iou:.4f}, Dice: {best_val_dice:.4f})")
+            print(f"Saved best model (IoU: {best_val_iou:.4f}, Dice: {best_val_dice:.4f})")
     
         scheduler.step(avg_val_iou) # Dynamically adjusts learning rate based on performance
     
