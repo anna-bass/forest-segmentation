@@ -8,6 +8,20 @@ from utils import load_config, compute_iou_dice
 from torch.utils.data import DataLoader
 from dataset import ForestryDataset
 from models import get_model
+from torch import nn, Tensor
+
+class DiceBCELoss(nn.Module):
+    def __init__(self, dice_weight: float = 0.5, bce_weight: float = 0.5) -> None:
+        super().__init__()
+        self.dice = smp.losses.DiceLoss(mode='binary')
+        self.bce = nn.BCEWithLogitsLoss()
+        self.dice_weight = dice_weight
+        self.bce_weight = bce_weight
+
+    def forward(self, preds: Tensor, targets: Tensor) -> Tensor:
+        loss_dice = self.dice(preds, targets)
+        loss_bce = self.bce(preds, targets)
+        return self.dice_weight * loss_dice + self.bce_weight * loss_bce
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser()
@@ -61,7 +75,7 @@ def main() -> None:
     scheduler_patience = training_conf["scheduler_patience"]
     
     # Loss, optimizer and learning rate scheduler
-    loss_fn = smp.losses.DiceLoss('binary')
+    loss_fn = DiceBCELoss(dice_weight=0.5, bce_weight=0.5)
     optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate) # Adaptive Moment Estimation
     scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer, mode='max', factor=scheduler_factor, patience=scheduler_patience) # Halves the learning rate when triggered
     
