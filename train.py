@@ -142,11 +142,11 @@ def main() -> None:
             best_val_iou = avg_val_iou
             best_val_dice = avg_val_dice
             torch.save(model.state_dict(), f"best_{model_name}_model.pth")
-            print(f"Saved best model (IoU: {best_val_iou:.4f}, Dice: {best_val_dice:.4f})")
+            print(f"Saved best model (IoU: {best_val_iou:.4f}, dice: {best_val_dice:.4f})")
     
         scheduler.step(avg_val_iou) # Dynamically adjusts learning rate based on performance
     
-    print(f"\nTraining complete. Best IoU: {best_val_iou:.4f}, best Dice: {best_val_dice:.4f}")
+    print(f"\nTraining complete. Best IoU: {best_val_iou:.4f}, best dice: {best_val_dice:.4f}")
 
 if __name__ == "__main__":
     main()
