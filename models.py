@@ -27,23 +27,19 @@ class SAMWithCustomDecoder(nn.Module):
                 print(f"Unfroze layer: {name}")
             
         self.decoder = nn.Sequential(
-            nn.Conv2d(256, 256, 3, padding=1),
-            nn.BatchNorm2d(256),
+            self.decoder_block(256, 256),
+            self.decoder_block(256, 128),
+            self.decoder_block(128, 64),
+            self.decoder_block(64, 32),
+            nn.Conv2d(32, 1, kernel_size=1)
+        )
+    
+    def decoder_block(self, in_channels: int, out_channels: int) -> nn.Module:
+        return nn.Sequential(
+            nn.Conv2d(in_channels, out_channels, kernel_size=3, padding=1),
+            nn.BatchNorm2d(out_channels),
             nn.ReLU(inplace=True),
-            nn.Upsample(scale_factor=2, mode='bilinear', align_corners=False), # 64 → 128
-            nn.Conv2d(256, 128, 3, padding=1),
-            nn.BatchNorm2d(128),
-            nn.ReLU(inplace=True),
-            nn.Upsample(scale_factor=2, mode='bilinear', align_corners=False), # 128 → 256
-            nn.Conv2d(128, 64, 3, padding=1),
-            nn.BatchNorm2d(64),
-            nn.ReLU(inplace=True),
-            nn.Upsample(scale_factor=2, mode='bilinear', align_corners=False), # 256 → 512
-            nn.Conv2d(64, 32, 3, padding=1),
-            nn.BatchNorm2d(32),
-            nn.ReLU(inplace=True),
-            nn.Upsample(scale_factor=2, mode='bilinear', align_corners=False), # 512 → 1024
-            nn.Conv2d(32, 1, 1), # Final 1-channel output
+            nn.ConvTranspose2d(out_channels, out_channels, kernel_size=2, stride=2)
         )
 
     def forward(self, x: Tensor) -> Tensor:
