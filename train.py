@@ -2,6 +2,7 @@ import os
 import torch
 import argparse
 import albumentations as A
+import matplotlib.pyplot as plt
 import segmentation_models_pytorch as smp
 from sklearn.model_selection import train_test_split
 from utils import load_config, compute_iou_dice
@@ -86,6 +87,7 @@ def main() -> None:
     # Start training
     best_val_iou = 0
     best_val_dice = 0
+    train_losses = []
     for epoch in range(num_epochs):
         
         # ---- Training ----
@@ -106,6 +108,7 @@ def main() -> None:
             train_loss += loss.item()
     
         avg_train_loss = train_loss / len(train_loader)
+        train_losses.append(avg_train_loss)
     
         # ---- Validation ----
         
@@ -142,11 +145,19 @@ def main() -> None:
             best_val_iou = avg_val_iou
             best_val_dice = avg_val_dice
             torch.save(model.state_dict(), f"best_{model_name}_model.pth")
-            print(f"Saved best model (IoU: {best_val_iou:.4f}, dice: {best_val_dice:.4f})")
+            print(f"Saved best model (IoU: {best_val_iou:.4f}, Dice score: {best_val_dice:.4f})")
     
         scheduler.step(avg_val_iou) # Dynamically adjusts learning rate based on performance
     
-    print(f"\nTraining complete. Best IoU: {best_val_iou:.4f}, best dice: {best_val_dice:.4f}")
+    print(f"\nTraining complete. Best IoU: {best_val_iou:.4f}, best Dice score: {best_val_dice:.4f}")
+    
+    plt.figure()
+    plt.plot(train_losses, label="Train Loss")
+    plt.xlabel("Epoch")
+    plt.ylabel("Loss")
+    plt.title(f"Training Loss ({model_name})")
+    plt.savefig(f"train_loss_curve_{model_name}.png")
+    plt.close()
 
 if __name__ == "__main__":
     main()

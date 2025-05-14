@@ -35,24 +35,20 @@ def run_inference(
     mask = pred_mask.squeeze().cpu().numpy() # (H, W)
 
     # Build an overlay
-    fig, ax = plt.subplots(figsize=(6, 6))
-    ax.imshow(rgb)
-    masked = ma.masked_where(mask == 0, mask) # Only colour the detected pixels
-    ax.imshow(masked, cmap="Reds", alpha=0.5)
-    ax.set_title("Predicted mask overlay");
-    ax.axis("off") # Hide axis ticks
-    plt.tight_layout()
+    plt.figure(figsize=(6, 6))
+    plt.imshow(rgb)
+    masked = ma.masked_where(mask == 0, mask)
+    plt.imshow(masked, cmap="Reds", alpha=0.5)
+    plt.axis("off")
 
     # Save
     if output_dir is not None:
         output_dir.mkdir(parents=True, exist_ok=True)
-        save_path = output_dir / f"{image_path.stem}_overlay.png"
-        fig.savefig(save_path, dpi=150, bbox_inches="tight")
+        save_path = output_dir / f"{image_path.stem}.png"
+        plt.savefig(save_path, bbox_inches='tight', pad_inches=0)
         print(f"[OK] Saved {save_path}")
-    else:
-        plt.show()
 
-    plt.close(fig)
+    plt.close()
     return pred_mask
 
 def parse_args() -> argparse.Namespace:

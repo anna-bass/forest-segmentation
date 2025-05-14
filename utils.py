@@ -26,7 +26,7 @@ def compute_iou_dice(
     eps: float = 1e-6
 ) -> Tuple[Tensor, Tensor]:
     """
-    Computes IoU and the dice coefficient.
+    Computes IoU and the Dice coefficient.
     
     Args:
         preds: Raw model outputs (logits), shape (B, 1, H, W).
@@ -45,7 +45,7 @@ def compute_iou_dice(
     preds = preds.view(preds.size(0), -1)
     targets = targets.view(targets.size(0), -1)
 
-    # Compute IoU
+    # Compute the metrics
     intersection = (preds * targets).sum(dim=1)
     union = preds.sum(dim=1) + targets.sum(dim=1) - intersection
     iou = (intersection + eps) / (union + eps)
